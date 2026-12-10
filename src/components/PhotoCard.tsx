@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { X, Trash2, ZoomIn } from 'lucide-react';
+import type { Photo } from '@/lib/supabase';
+import { publicPhotoUrl, supabase } from '@/lib/supabase';
+import BeforeAfterSlider from './BeforeAfterSlider';
+
+type Props = {
+  photo: Photo;
+  onChanged: () => void;
+};
+
+export default function PhotoCard({ photo, onChanged }: Props) {
+  const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const hasRestored = Boolean(photo.restored_path);
+
+  const handleDelete = async () => {
+    if (!window.confirm(`¿Eliminar la foto "${photo.title}"? Esta acción no se puede deshacer.`)) return;
+    setDeleting(true);
+    try {
+      const paths = [photo.original_path, photo.restored_path].filter(Boolean) as string[];
+      if (paths.length) {
+        await supabase.storage.from('family-photos').remove(paths);
+      }
+      const del = await supabase.from('photos').delete().eq('id', photo.id);
+      if (del.error) throw del.error;
+      onChanged();
+    } catch (err) {
+      console.error(err);
+      window.alert('No se pudo eliminar la foto.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="group overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition hover:shadow-md">
+        <button
+          className="relative block h-48 w-full overflow-hidden bg-stone-200"
+          onClick={() => setOpen(true)}
+          aria-label={`Abrir ${photo.title}`}
+        >
+          <img
+            src={publicPhotoUrl(hasRestored ? photo.restored_path! : photo.original_path)}
+            alt={photo.title}
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            loading="lazy"
+          />
+          {hasRestored && (
+            <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-emerald-800/85 px-2 py-0.5 text-[11px] text-emerald-50">
+              <ZoomIn className="h-3 w-3" />
+              Comparar
+            </span>
+          )}
+        </button>
+        <div className="p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="truncate font-medium text-stone-900">{photo.title}</h3>
+              <p className="text-sm text-stone-500">
+                {photo.year ?? 'Año desconocido'}
+                {photo.notes ? ` · ${photo.notes}` : ''}
+              </p>
+            </div>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="rounded-full p-1.5 text-stone-300 transition hover:bg-red-50 hover:text-red-600"
+              aria-label="Eliminar foto"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/80 p-4" onClick={() => setOpen(false)}>
+          <div
+            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-start justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-stone-900">{photo.title}</h2>
+                <p className="text-sm text-stone-500">
+                  {photo.year ?? 'Año desconocido'}
+                  {photo.notes ? ` · ${photo.notes}` : ''}
+                </p>
+              </div>
+              <button onClick={() => setOpen(false)} className="rounded-full p-2 text-stone-400 hover:bg-stone-100 hover:text-stone-700" aria-label="Cerrar">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {hasRestored ? (
+              <BeforeAfterSlider
+                originalUrl={publicPhotoUrl(photo.original_path)}
+                restoredUrl={publicPhotoUrl(photo.restored_path!)}
+                title={photo.title}
+              />
+            ) : (
+              <img
+                src={publicPhotoUrl(photo.original_path)}
+                alt={photo.title}
+                className="max-h-[70vh] w-full rounded-lg object-contain"
+              />
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
