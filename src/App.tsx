@@ -8,20 +8,41 @@ import {
   Trash2,
   FolderPlus,
   Eye,
+  ShieldCheck,
+  LogOut,
+  KeyRound,
+  Pencil,
 } from 'lucide-react';
 import type { Album, Photo } from '@/lib/supabase';
 import {
   supabase,
+  publicPhotoUrl,
   incrementAlbumViews,
   incrementSiteViews,
-  publicPhotoUrl,
+  fetchAlbums,
+  fetchPhotos,
+  adminCreateAlbum,
+  adminDeleteAlbum,
+  adminRenameAlbum,
+  adminChangePassword,
+  verifyAdminPassword,
+  getStoredAdminPassword,
+  setStoredAdminPassword,
+  isEntryUnlocked,
+  markEntryUnlocked,
+  getStoredEntryPassword,
+  clearSession,
+  dbErrorMessage,
 } from '@/lib/supabase';
+import EntryGate from '@/components/EntryGate';
 import PhotoCard from '@/components/PhotoCard';
 import UploadPhotoModal from '@/components/UploadPhotoModal';
 
 export default function App() {
+  const [entryOk, setEntryOk] = useState(isEntryUnlocked());
   const [albums, setAlbums] = useState<Album[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [allPhotos, setAllPhotos] = useState<Photo[]>([]);
   const [selectedAlbum, setSelectedAlbum] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -30,68 +51,84 @@ export default function App() {
   const [newAlbumName, setNewAlbumName] = useState('');
   const [siteViews, setSiteViews] = useState<number | null>(null);
   const [covers, setCovers] = useState<Record<string, string>>({});
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [adminError, setAdminError] = useState<string | null>(null);
+  const [adminPassInput, setAdminPassInput] = useState('');
+  const [renameAlbum, setRenameAlbum] = useState<Album | null>(null);
+  const [renameName, setRenameName] = useState('');
+  const [confirmDeleteAlbum, setConfirmDeleteAlbum] = useState<Album | null>(null);
+  const [photoCount, setPhotoCount] = useState(0);
+  const [changePwKind, setChangePwKind] = useState<'entry' | 'admin' | null>(null);
+  const [newPw, setNewPw] = useState('');
+  const [pwMessage, setPwMessage] = useState<string | null>(null);
 
-  const loadAlbums = async (): Promise<Album[]> => {
-    const { data, error: err } = await supabase
-      .from('albums')
-      .select('*')
-      .order('position', { ascending: true });
-    if (err) {
+  const adminPassword = getStoredAdminPassword();
+
+  const refreshAll = async (entryPassword: string | null) => {
+    if (!entryPassword) return;
+    try {
+      const [albumList, photoList] = await Promise.all([
+        fetchAlbums(entryPassword),
+        fetchPhotos(null, entryPassword),
+      ]);
+      setAlbums(albumList);
+      setAllPhotos(photoList);
+      buildCovers(albumList, photoList);
+    } catch (err) {
       console.error(err);
-      setError('No se pudieron cargar las carpetas.');
-      return [];
     }
-    setAlbums(data ?? []);
-    return data ?? [];
   };
 
-  const loadPhotos = async (albumId: string) => {
-    const { data, error: err } = await supabase
-      .from('photos')
-      .select('*')
-      .eq('album_id', albumId)
-      .order('created_at', { ascending: false });
-    if (err) {
-      console.error(err);
-      setError('No se pudieron cargar las fotos.');
-      return;
-    }
-    setPhotos(data ?? []);
-  };
-
-  const loadCovers = async (albumList: Album[]) => {
-    if (albumList.length === 0) {
-      setCovers({});
-      return;
-    }
-    const { data, error: err } = await supabase
-      .from('photos')
-      .select('album_id, original_path, restored_path')
-      .order('created_at', { ascending: false });
-    if (err) {
-      console.error(err);
-      return;
-    }
+  const buildCovers = (albumList: Album[], photoList: Photo[]) => {
     const map: Record<string, string> = {};
-    for (const p of data ?? []) {
-      if (p.album_id && !map[p.album_id]) {
-        map[p.album_id] = publicPhotoUrl(p.restored_path ?? p.original_path);
+    for (const a of albumList) {
+      if (a.cover_photo_id) {
+        const p = photoList.find((ph) => ph.id === a.cover_photo_id);
+        if (p) {
+          map[a.id] = publicPhotoUrl(p.restored_path ?? p.original_path);
+          continue;
+        }
       }
+      const albumPhotos = photoList
+        .filter((ph) => ph.album_id === a.id)
+        .sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
+      if (albumPhotos[0]) map[a.id] = publicPhotoUrl(albumPhotos[0].restored_path ?? albumPhotos[0].original_path);
     }
     setCovers(map);
   };
 
   useEffect(() => {
-    (async () => {
-      const loaded = await loadAlbums();
-      await loadCovers(loaded);
+    if (!entryOk) {
       setLoading(false);
+      return;
+    }
+    (async () => {
+      const entryPassword = getStoredEntryPassword() ?? 'familia2026';
+      try {
+        const [albumList, photoList] = await Promise.all([
+          fetchAlbums(entryPassword),
+          fetchPhotos(null, entryPassword),
+        ]);
+        setAlbums(albumList);
+        setAllPhotos(photoList);
+        buildCovers(albumList, photoList);
+      } catch (err) {
+        console.error(err);
+        setError('No se pudo cargar el archivo. Vuelve a entrar.');
+        clearSession();
+        setEntryOk(false);
+      } finally {
+        setLoading(false);
+      }
     })();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryOk]);
 
   useEffect(() => {
     if (selectedAlbum) {
-      loadPhotos(selectedAlbum);
+      setPhotos(allPhotos.filter((p) => p.album_id === selectedAlbum));
       const key = `viewed_album_${selectedAlbum}`;
       if (!sessionStorage.getItem(key)) {
         sessionStorage.setItem(key, '1');
@@ -102,10 +139,10 @@ export default function App() {
       }
     } else {
       setPhotos([]);
-      if (albums.length) loadCovers(albums);
+      if (albums.length) buildCovers(albums, allPhotos);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedAlbum]);
+  }, [selectedAlbum, allPhotos]);
 
   useEffect(() => {
     const key = 'viewed_site';
@@ -126,55 +163,103 @@ export default function App() {
     [albums, selectedAlbum]
   );
 
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminError(null);
+    try {
+      const ok = await verifyAdminPassword(adminPassInput);
+      if (ok) {
+        setStoredAdminPassword(adminPassInput);
+        setIsAdmin(true);
+        setShowAdminLogin(false);
+        setAdminPassInput('');
+      } else {
+        setAdminError('Contraseña de administrador incorrecta.');
+      }
+    } catch (err) {
+      console.error(err);
+      setAdminError('No se pudo verificar. Inténtalo de nuevo.');
+    }
+  };
+
+  const handleAdminLogout = () => {
+    setStoredAdminPassword(null);
+    setIsAdmin(false);
+    setShowAdminPanel(false);
+  };
+
   const handleCreateAlbum = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = newAlbumName.trim();
     if (!name) return;
-    const { data, error: err } = await supabase
-      .from('albums')
-      .insert({ name, position: albums.length })
-      .select()
-      .single();
-    if (err || !data) {
-      console.error(err);
-      window.alert('No se pudo crear la carpeta.');
+    if (!adminPassword) {
+      setShowAdminLogin(true);
       return;
     }
-    setAlbums((prev) => [...prev, data]);
-    loadCovers([data]);
-    setNewAlbumName('');
-    setShowNewAlbum(false);
+    try {
+      const created = await adminCreateAlbum(name, albums.length, adminPassword);
+      setAlbums((prev) => [...prev, ...created]);
+      setNewAlbumName('');
+      setShowNewAlbum(false);
+    } catch (err) {
+      console.error(err);
+      setAdminError(dbErrorMessage(err));
+      setShowNewAlbum(false);
+      setShowAdminLogin(true);
+    }
   };
 
-  const handleDeleteAlbum = async (album: Album) => {
-    const { data: countData } = await supabase
-      .from('photos')
-      .select('id', { count: 'exact', head: true })
-      .eq('album_id', album.id);
-    const count = countData ? countData.length : 0;
-    const msg =
-      count > 0
-        ? `La carpeta "${album.name}" tiene ${count} foto(s). Se eliminarán también. ¿Continuar?`
-        : `¿Eliminar la carpeta "${album.name}"?`;
-    if (!window.confirm(msg)) return;
-    const { data: photosInAlbum } = await supabase
-      .from('photos')
-      .select('original_path, restored_path')
-      .eq('album_id', album.id);
-    const paths = (photosInAlbum ?? []).flatMap((p) =>
-      [p.original_path, p.restored_path].filter(Boolean)
-    );
-    if (paths.length) {
-      await supabase.storage.from('family-photos').remove(paths as string[]);
+  const handleRenameAlbum = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renameAlbum || !adminPassword) return;
+    const name = renameName.trim();
+    if (!name) return;
+    try {
+      await adminRenameAlbum(renameAlbum.id, name, adminPassword);
+      setAlbums((prev) => prev.map((a) => (a.id === renameAlbum.id ? { ...a, name } : a)));
+      setRenameAlbum(null);
+    } catch (err) {
+      console.error(err);
+      window.alert(dbErrorMessage(err));
     }
-    const del = await supabase.from('albums').delete().eq('id', album.id);
-    if (del.error) {
-      window.alert('No se pudo eliminar la carpeta.');
-      return;
+  };
+
+  const handleConfirmDeleteAlbum = async () => {
+    if (!confirmDeleteAlbum || !adminPassword) return;
+    try {
+      const photoList = allPhotos.filter((p) => p.album_id === confirmDeleteAlbum.id);
+      const paths = photoList.flatMap((p) =>
+        [p.original_path, p.restored_path].filter(Boolean)
+      );
+      if (paths.length) {
+        await supabase.storage.from('family-photos').remove(paths as string[]);
+      }
+      await adminDeleteAlbum(confirmDeleteAlbum.id, adminPassword);
+      if (selectedAlbum === confirmDeleteAlbum.id) setSelectedAlbum(null);
+      setConfirmDeleteAlbum(null);
+      await refreshAll(getStoredEntryPassword() ?? 'familia2026');
+    } catch (err) {
+      console.error(err);
+      window.alert(dbErrorMessage(err));
     }
-    if (selectedAlbum === album.id) setSelectedAlbum(null);
-    const remaining = await loadAlbums();
-    loadCovers(remaining);
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!changePwKind || !adminPassword) return;
+    try {
+      await adminChangePassword(changePwKind, newPw, adminPassword);
+      if (changePwKind === 'admin') {
+        setStoredAdminPassword(newPw);
+        setIsAdmin(true);
+      }
+      setPwMessage('Contraseña actualizada correctamente.');
+      setNewPw('');
+      setChangePwKind(null);
+    } catch (err) {
+      console.error(err);
+      window.alert(dbErrorMessage(err));
+    }
   };
 
   const formatViews = (n: number) => new Intl.NumberFormat('es-ES').format(n);
@@ -184,6 +269,17 @@ export default function App() {
       <div className="flex min-h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-amber-700" />
       </div>
+    );
+  }
+
+  if (!entryOk) {
+    return (
+      <EntryGate
+        onUnlocked={(password) => {
+          markEntryUnlocked(password);
+          setEntryOk(true);
+        }}
+      />
     );
   }
 
@@ -201,13 +297,45 @@ export default function App() {
               <p className="text-xs text-stone-400">Recuerdos de todas las ramas de la familia</p>
             </div>
           </div>
-          {siteViews !== null && (
-            <div className="flex items-center gap-1.5 rounded-full bg-stone-800 px-3 py-1.5 text-sm text-stone-200">
-              <Eye className="h-4 w-4 text-amber-500" />
-              <span className="font-medium">{formatViews(siteViews)}</span>
-              <span className="hidden text-xs text-stone-400 sm:inline">visitas</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            {siteViews !== null && (
+              <div className="hidden items-center gap-1.5 rounded-full bg-stone-800 px-3 py-1.5 text-sm text-stone-200 sm:flex">
+                <Eye className="h-4 w-4 text-amber-500" />
+                <span className="font-medium">{formatViews(siteViews)}</span>
+                <span className="hidden text-xs text-stone-400 md:inline">visitas</span>
+              </div>
+            )}
+            {isAdmin ? (
+              <>
+                <button
+                  onClick={() => setShowAdminPanel(true)}
+                  className="flex items-center gap-1.5 rounded-full bg-amber-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span className="hidden sm:inline">Administración</span>
+                </button>
+                <button
+                  onClick={handleAdminLogout}
+                  className="flex items-center gap-1.5 rounded-full bg-stone-800 px-3 py-1.5 text-sm text-stone-200 hover:bg-stone-700"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span className="hidden sm:inline">Salir admin</span>
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => {
+                  setAdminError(null);
+                  setAdminPassInput('');
+                  setShowAdminLogin(true);
+                }}
+                className="flex items-center gap-1.5 rounded-full bg-stone-800 px-3 py-1.5 text-sm text-stone-200 hover:bg-stone-700"
+              >
+                <KeyRound className="h-4 w-4" />
+                <span className="hidden sm:inline">Admin</span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -271,16 +399,36 @@ export default function App() {
                           <p className="truncate text-sm text-stone-500">{album.description}</p>
                         )}
                       </div>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteAlbum(album);
-                        }}
-                        className="rounded-full p-1.5 text-stone-300 transition hover:bg-red-50 hover:text-red-600"
-                        aria-label={`Eliminar carpeta ${album.name}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {isAdmin && (
+                          <>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRenameAlbum(album);
+                                setRenameName(album.name);
+                              }}
+                              className="rounded-full p-1.5 text-stone-300 transition hover:bg-amber-50 hover:text-amber-700"
+                              aria-label={`Renombrar carpeta ${album.name}`}
+                              title="Renombrar carpeta"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteAlbum(album);
+                                setPhotoCount(allPhotos.filter((p) => p.album_id === album.id).length);
+                              }}
+                              className="rounded-full p-1.5 text-stone-300 transition hover:bg-red-50 hover:text-red-600"
+                              aria-label={`Eliminar carpeta ${album.name}`}
+                              title="Eliminar carpeta"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -329,7 +477,15 @@ export default function App() {
             ) : (
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {photos.map((photo) => (
-                  <PhotoCard key={photo.id} photo={photo} onChanged={() => loadPhotos(selectedAlbum)} />
+                  <PhotoCard
+                    key={photo.id}
+                    photo={photo}
+                    albumId={selectedAlbum}
+                    isAdmin={isAdmin}
+                    isCover={currentAlbum?.cover_photo_id === photo.id}
+                    onChanged={() => refreshAll(getStoredEntryPassword() ?? '')}
+                    onCoverChanged={() => refreshAll(getStoredEntryPassword() ?? '')}
+                  />
                 ))}
               </div>
             )}
@@ -346,7 +502,7 @@ export default function App() {
           albumId={selectedAlbum}
           albumName={currentAlbum.name}
           onClose={() => setShowUpload(false)}
-          onUploaded={() => loadPhotos(selectedAlbum)}
+          onUploaded={() => refreshAll(getStoredEntryPassword() ?? '')}
         />
       )}
 
@@ -357,6 +513,11 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="mb-4 text-xl font-semibold text-stone-900">Nueva carpeta de familia</h2>
+            {!isAdmin && (
+              <p className="mb-3 text-sm text-amber-700">
+                Solo un administrador puede crear carpetas. Te pedirá la contraseña de administrador.
+              </p>
+            )}
             <form onSubmit={handleCreateAlbum} className="space-y-4">
               <input
                 type="text"
@@ -375,6 +536,149 @@ export default function App() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showAdminLogin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4" onClick={() => setShowAdminLogin(false)}>
+          <div
+            className="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="mb-4 text-xl font-semibold text-stone-900">Acceso de administrador</h2>
+            <form onSubmit={handleAdminLogin} className="space-y-4">
+              <input
+                type="password"
+                value={adminPassInput}
+                onChange={(e) => setAdminPassInput(e.target.value)}
+                placeholder="Contraseña de administrador"
+                autoFocus
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 focus:border-amber-600 focus:outline-none focus:ring-1 focus:ring-amber-600"
+              />
+              {adminError && <p className="text-sm text-red-600">{adminError}</p>}
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setShowAdminLogin(false)} className="rounded-lg px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+                  Cancelar
+                </button>
+                <button type="submit" className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800">
+                  Entrar como admin
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {renameAlbum && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4" onClick={() => setRenameAlbum(null)}>
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="mb-4 text-xl font-semibold text-stone-900">Renombrar carpeta</h2>
+            <form onSubmit={handleRenameAlbum} className="space-y-4">
+              <input
+                type="text"
+                value={renameName}
+                onChange={(e) => setRenameName(e.target.value)}
+                autoFocus
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 focus:border-amber-600 focus:outline-none focus:ring-1 focus:ring-amber-600"
+              />
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setRenameAlbum(null)} className="rounded-lg px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+                  Cancelar
+                </button>
+                <button type="submit" className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800">
+                  Guardar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {confirmDeleteAlbum && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4" onClick={() => setConfirmDeleteAlbum(null)}>
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="mb-2 text-xl font-semibold text-stone-900">Eliminar carpeta</h2>
+            <p className="mb-4 text-sm text-stone-500">
+              {photoCount > 0
+                ? `La carpeta "${confirmDeleteAlbum.name}" tiene ${photoCount} foto(s). Se eliminarán también. Esta acción no se puede deshacer.`
+                : `¿Eliminar la carpeta "${confirmDeleteAlbum.name}"? Esta acción no se puede deshacer.`}
+            </p>
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setConfirmDeleteAlbum(null)} className="rounded-lg px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteAlbum}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+              >
+                Eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAdminPanel && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4" onClick={() => setShowAdminPanel(false)}>
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="mb-4 text-xl font-semibold text-stone-900">Administración</h2>
+            {pwMessage && <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{pwMessage}</p>}
+            <p className="mb-4 text-sm text-stone-500">
+              Desde aquí puedes cambiar las contraseñas de entrada y de administrador.
+            </p>
+            <div className="space-y-3">
+              <button
+                onClick={() => { setChangePwKind('entry'); setNewPw(''); }}
+                className="w-full rounded-lg border border-stone-300 px-4 py-2 text-left text-sm font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Cambiar la contraseña de entrada
+              </button>
+              <button
+                onClick={() => { setChangePwKind('admin'); setNewPw(''); }}
+                className="w-full rounded-lg border border-stone-300 px-4 py-2 text-left text-sm font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Cambiar la contraseña de administrador
+              </button>
+            </div>
+            {changePwKind && (
+              <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
+                <p className="text-sm font-medium text-stone-700">
+                  {changePwKind === 'entry' ? 'Nueva contraseña de entrada' : 'Nueva contraseña de administrador'}
+                </p>
+                <input
+                  type="password"
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  autoFocus
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 focus:border-amber-600 focus:outline-none focus:ring-1 focus:ring-amber-600"
+                />
+                <div className="flex justify-end gap-3">
+                  <button type="button" onClick={() => setChangePwKind(null)} className="rounded-lg px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+                    Cancelar
+                  </button>
+                  <button type="submit" className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800">
+                    Guardar
+                  </button>
+                </div>
+              </form>
+            )}
+            <div className="mt-6 flex justify-end">
+              <button onClick={() => setShowAdminPanel(false)} className="rounded-lg px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1,20 +1,33 @@
 import { useState } from 'react';
-import { X, Trash2, ZoomIn } from 'lucide-react';
+import { X, Trash2, ZoomIn, ImageIcon } from 'lucide-react';
 import type { Photo } from '@/lib/supabase';
-import { publicPhotoUrl, supabase } from '@/lib/supabase';
+import {
+  supabase,
+  publicPhotoUrl,
+  adminDeletePhoto,
+  adminSetCover,
+  getStoredAdminPassword,
+} from '@/lib/supabase';
 import BeforeAfterSlider from './BeforeAfterSlider';
 
 type Props = {
   photo: Photo;
+  albumId: string;
+  isAdmin: boolean;
+  isCover: boolean;
   onChanged: () => void;
+  onCoverChanged: () => void;
 };
 
-export default function PhotoCard({ photo, onChanged }: Props) {
+export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged, onCoverChanged }: Props) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [settingCover, setSettingCover] = useState(false);
   const hasRestored = Boolean(photo.restored_path);
 
   const handleDelete = async () => {
+    const adminPassword = getStoredAdminPassword();
+    if (!adminPassword) return;
     if (!window.confirm(`¿Eliminar la foto "${photo.title}"? Esta acción no se puede deshacer.`)) return;
     setDeleting(true);
     try {
@@ -22,14 +35,28 @@ export default function PhotoCard({ photo, onChanged }: Props) {
       if (paths.length) {
         await supabase.storage.from('family-photos').remove(paths);
       }
-      const del = await supabase.from('photos').delete().eq('id', photo.id);
-      if (del.error) throw del.error;
+      await adminDeletePhoto(photo.id, adminPassword);
       onChanged();
     } catch (err) {
       console.error(err);
       window.alert('No se pudo eliminar la foto.');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleSetCover = async () => {
+    const adminPassword = getStoredAdminPassword();
+    if (!adminPassword) return;
+    setSettingCover(true);
+    try {
+      await adminSetCover(albumId, photo.id, adminPassword);
+      onCoverChanged();
+    } catch (err) {
+      console.error(err);
+      window.alert('No se pudo poner la foto como portada.');
+    } finally {
+      setSettingCover(false);
     }
   };
 
@@ -47,6 +74,11 @@ export default function PhotoCard({ photo, onChanged }: Props) {
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
             loading="lazy"
           />
+          {isCover && (
+            <span className="absolute left-2 top-2 rounded-full bg-amber-600/90 px-2 py-0.5 text-[11px] font-medium text-white">
+              Portada
+            </span>
+          )}
           {hasRestored && (
             <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-emerald-800/85 px-2 py-0.5 text-[11px] text-emerald-50">
               <ZoomIn className="h-3 w-3" />
@@ -63,14 +95,30 @@ export default function PhotoCard({ photo, onChanged }: Props) {
                 {photo.notes ? ` · ${photo.notes}` : ''}
               </p>
             </div>
-            <button
-              onClick={handleDelete}
-              disabled={deleting}
-              className="rounded-full p-1.5 text-stone-300 transition hover:bg-red-50 hover:text-red-600"
-              aria-label="Eliminar foto"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
+            {isAdmin && (
+              <div className="flex shrink-0 items-center gap-1">
+                {!isCover && (
+                  <button
+                    onClick={handleSetCover}
+                    disabled={settingCover}
+                    className="rounded-full p-1.5 text-stone-400 transition hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50"
+                    aria-label="Usar como portada de la carpeta"
+                    title="Usar como portada de la carpeta"
+                  >
+                    <ImageIcon className="h-4 w-4" />
+                  </button>
+                )}
+                <button
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="rounded-full p-1.5 text-stone-300 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                  aria-label="Eliminar foto"
+                  title="Eliminar foto"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
