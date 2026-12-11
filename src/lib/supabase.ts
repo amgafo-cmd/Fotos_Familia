@@ -12,6 +12,9 @@ export type Album = {
   position: number;
   views: number;
   cover_photo_id: string | null;
+  cover_offset_x: number;
+  cover_offset_y: number;
+  cover_scale: number;
   created_at: string;
 };
 
@@ -136,10 +139,20 @@ export async function adminDeletePhoto(photoId: string, adminPassword: string): 
   if (error) throw error;
 }
 
-export async function adminSetCover(albumId: string, photoId: string, adminPassword: string): Promise<void> {
+export async function adminSetCover(
+  albumId: string,
+  photoId: string,
+  offsetX: number,
+  offsetY: number,
+  scale: number,
+  adminPassword: string
+): Promise<void> {
   const { error } = await supabase.rpc('admin_set_cover', {
     p_album_id: albumId,
     p_photo_id: photoId,
+    p_offset_x: offsetX,
+    p_offset_y: offsetY,
+    p_scale: scale,
     p_admin_password: adminPassword,
   });
   if (error) throw error;

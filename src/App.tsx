@@ -37,6 +37,8 @@ import {
 import EntryGate from '@/components/EntryGate';
 import PhotoCard from '@/components/PhotoCard';
 import UploadPhotoModal from '@/components/UploadPhotoModal';
+import CoverEditor from '@/components/CoverEditor';
+import { buildCoverUrl } from '@/lib/covers';
 
 export default function App() {
   const [entryOk, setEntryOk] = useState(isEntryUnlocked());
@@ -60,6 +62,7 @@ export default function App() {
   const [renameName, setRenameName] = useState('');
   const [confirmDeleteAlbum, setConfirmDeleteAlbum] = useState<Album | null>(null);
   const [photoCount, setPhotoCount] = useState(0);
+  const [coverEditor, setCoverEditor] = useState<{ albumId: string; photo: Photo } | null>(null);
   const [changePwKind, setChangePwKind] = useState<'entry' | 'admin' | null>(null);
   const [newPw, setNewPw] = useState('');
   const [pwMessage, setPwMessage] = useState<string | null>(null);
@@ -84,17 +87,8 @@ export default function App() {
   const buildCovers = (albumList: Album[], photoList: Photo[]) => {
     const map: Record<string, string> = {};
     for (const a of albumList) {
-      if (a.cover_photo_id) {
-        const p = photoList.find((ph) => ph.id === a.cover_photo_id);
-        if (p) {
-          map[a.id] = publicPhotoUrl(p.restored_path ?? p.original_path);
-          continue;
-        }
-      }
-      const albumPhotos = photoList
-        .filter((ph) => ph.album_id === a.id)
-        .sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
-      if (albumPhotos[0]) map[a.id] = publicPhotoUrl(albumPhotos[0].restored_path ?? albumPhotos[0].original_path);
+      const url = buildCoverUrl(a, photoList);
+      if (url) map[a.id] = url;
     }
     setCovers(map);
   };
@@ -373,16 +367,23 @@ export default function App() {
                     className="group cursor-pointer overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                     onClick={() => setSelectedAlbum(album.id)}
                   >
-                    <div className="relative flex h-28 items-center justify-center bg-gradient-to-br from-stone-100 to-stone-200">
+                    <div className="relative flex h-36 items-center justify-center bg-gradient-to-br from-stone-100 to-stone-200">
                       {covers[album.id] ? (
                         <>
                           <img
                             src={covers[album.id]}
                             alt={album.name}
                             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            style={{
+                              transform: `translate(${album.cover_offset_x ?? 0}%, ${album.cover_offset_y ?? 0}%) scale(${album.cover_scale ?? 1})`,
+                              transformOrigin: 'center',
+                            }}
                             loading="lazy"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-stone-900/30 to-transparent" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-stone-900/40 via-transparent to-transparent" />
+                          <h3 className="absolute bottom-8 left-3 right-3 truncate font-display text-lg font-semibold text-white drop-shadow-md">
+                            {album.name}
+                          </h3>
                         </>
                       ) : (
                         <FolderOpen className="h-10 w-10 text-amber-700/70 transition group-hover:scale-110" />
@@ -395,9 +396,10 @@ export default function App() {
                     <div className="flex items-start justify-between p-4">
                       <div className="min-w-0">
                         <h3 className="truncate font-medium text-stone-900">{album.name}</h3>
-                        {album.description && (
-                          <p className="truncate text-sm text-stone-500">{album.description}</p>
-                        )}
+                        <p className="text-sm text-stone-500">
+                          {allPhotos.filter((p) => p.album_id === album.id).length}{' '}
+                          {allPhotos.filter((p) => p.album_id === album.id).length === 1 ? 'foto' : 'fotos'}
+                        </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         {isAdmin && (
@@ -448,9 +450,15 @@ export default function App() {
                 </button>
                 <div>
                   <h2 className="font-display text-2xl font-semibold text-stone-900">{currentAlbum?.name}</h2>
-                  <p className="text-sm text-stone-500">
-                    {photos.length} {photos.length === 1 ? 'foto' : 'fotos'}
-                  </p>
+                  <div className="flex items-center gap-3 text-sm text-stone-500">
+                    <span>
+                      {photos.length} {photos.length === 1 ? 'foto' : 'fotos'}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Eye className="h-3.5 w-3.5" />
+                      {formatViews(currentAlbum?.views ?? 0)} visitas
+                    </span>
+                  </div>
                 </div>
               </div>
               <button
@@ -484,7 +492,7 @@ export default function App() {
                     isAdmin={isAdmin}
                     isCover={currentAlbum?.cover_photo_id === photo.id}
                     onChanged={() => refreshAll(getStoredEntryPassword() ?? '')}
-                    onCoverChanged={() => refreshAll(getStoredEntryPassword() ?? '')}
+                    onEditCover={() => setCoverEditor({ albumId: selectedAlbum, photo })}
                   />
                 ))}
               </div>
@@ -496,6 +504,19 @@ export default function App() {
       <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
         Archivo Familiar · Las fotos se guardan de forma segura
       </footer>
+
+      {coverEditor && currentAlbum && (
+        <CoverEditor
+          albumId={coverEditor.albumId}
+          photoId={coverEditor.photo.id}
+          imageUrl={publicPhotoUrl(
+            coverEditor.photo.restored_path ?? coverEditor.photo.original_path
+          )}
+          title={coverEditor.photo.title}
+          onClose={() => setCoverEditor(null)}
+          onSaved={() => refreshAll(getStoredEntryPassword() ?? '')}
+        />
+      )}
 
       {showUpload && selectedAlbum && currentAlbum && (
         <UploadPhotoModal

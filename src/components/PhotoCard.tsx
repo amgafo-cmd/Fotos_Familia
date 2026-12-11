@@ -5,7 +5,6 @@ import {
   supabase,
   publicPhotoUrl,
   adminDeletePhoto,
-  adminSetCover,
   getStoredAdminPassword,
 } from '@/lib/supabase';
 import BeforeAfterSlider from './BeforeAfterSlider';
@@ -16,13 +15,12 @@ type Props = {
   isAdmin: boolean;
   isCover: boolean;
   onChanged: () => void;
-  onCoverChanged: () => void;
+  onEditCover: () => void;
 };
 
-export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged, onCoverChanged }: Props) {
+export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged, onEditCover }: Props) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [settingCover, setSettingCover] = useState(false);
   const hasRestored = Boolean(photo.restored_path);
 
   const handleDelete = async () => {
@@ -45,19 +43,9 @@ export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged,
     }
   };
 
-  const handleSetCover = async () => {
-    const adminPassword = getStoredAdminPassword();
-    if (!adminPassword) return;
-    setSettingCover(true);
-    try {
-      await adminSetCover(albumId, photo.id, adminPassword);
-      onCoverChanged();
-    } catch (err) {
-      console.error(err);
-      window.alert('No se pudo poner la foto como portada.');
-    } finally {
-      setSettingCover(false);
-    }
+  const handleSetCover = () => {
+    if (!getStoredAdminPassword()) return;
+    onEditCover();
   };
 
   return (
@@ -100,10 +88,9 @@ export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged,
                 {!isCover && (
                   <button
                     onClick={handleSetCover}
-                    disabled={settingCover}
-                    className="rounded-full p-1.5 text-stone-400 transition hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50"
-                    aria-label="Usar como portada de la carpeta"
-                    title="Usar como portada de la carpeta"
+                    className="rounded-full p-1.5 text-stone-400 transition hover:bg-amber-50 hover:text-amber-700"
+                    aria-label="Elegir como portada y ajustarla"
+                    title="Elegir como portada de la carpeta"
                   >
                     <ImageIcon className="h-4 w-4" />
                   </button>
