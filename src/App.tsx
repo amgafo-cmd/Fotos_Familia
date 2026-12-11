@@ -7,9 +7,15 @@ import {
   Loader2,
   Trash2,
   FolderPlus,
+  Eye,
 } from 'lucide-react';
 import type { Album, Photo } from '@/lib/supabase';
-import { supabase } from '@/lib/supabase';
+import {
+  supabase,
+  incrementAlbumViews,
+  incrementSiteViews,
+  publicPhotoUrl,
+} from '@/lib/supabase';
 import PhotoCard from '@/components/PhotoCard';
 import UploadPhotoModal from '@/components/UploadPhotoModal';
 
@@ -22,8 +28,10 @@ export default function App() {
   const [showUpload, setShowUpload] = useState(false);
   const [showNewAlbum, setShowNewAlbum] = useState(false);
   const [newAlbumName, setNewAlbumName] = useState('');
+  const [siteViews, setSiteViews] = useState<number | null>(null);
+  const [covers, setCovers] = useState<Record<string, string>>({});
 
-  const loadAlbums = async () => {
+  const loadAlbums = async (): Promise<Album[]> => {
     const { data, error: err } = await supabase
       .from('albums')
       .select('*')
@@ -31,9 +39,10 @@ export default function App() {
     if (err) {
       console.error(err);
       setError('No se pudieron cargar las carpetas.');
-      return;
+      return [];
     }
     setAlbums(data ?? []);
+    return data ?? [];
   };
 
   const loadPhotos = async (albumId: string) => {
@@ -50,17 +59,67 @@ export default function App() {
     setPhotos(data ?? []);
   };
 
+  const loadCovers = async (albumList: Album[]) => {
+    if (albumList.length === 0) {
+      setCovers({});
+      return;
+    }
+    const { data, error: err } = await supabase
+      .from('photos')
+      .select('album_id, original_path, restored_path')
+      .order('created_at', { ascending: false });
+    if (err) {
+      console.error(err);
+      return;
+    }
+    const map: Record<string, string> = {};
+    for (const p of data ?? []) {
+      if (p.album_id && !map[p.album_id]) {
+        map[p.album_id] = publicPhotoUrl(p.restored_path ?? p.original_path);
+      }
+    }
+    setCovers(map);
+  };
+
   useEffect(() => {
     (async () => {
-      await loadAlbums();
+      const loaded = await loadAlbums();
+      await loadCovers(loaded);
       setLoading(false);
     })();
   }, []);
 
   useEffect(() => {
-    if (selectedAlbum) loadPhotos(selectedAlbum);
-    else setPhotos([]);
+    if (selectedAlbum) {
+      loadPhotos(selectedAlbum);
+      const key = `viewed_album_${selectedAlbum}`;
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1');
+        incrementAlbumViews(selectedAlbum);
+        setAlbums((prev) =>
+          prev.map((a) => (a.id === selectedAlbum ? { ...a, views: a.views + 1 } : a))
+        );
+      }
+    } else {
+      setPhotos([]);
+      if (albums.length) loadCovers(albums);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedAlbum]);
+
+  useEffect(() => {
+    const key = 'viewed_site';
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    (async () => {
+      const { data, error: err } = await supabase.rpc('increment_site_views');
+      if (err) {
+        console.error(err);
+        return;
+      }
+      if (typeof data === 'number') setSiteViews(data);
+    })();
+  }, []);
 
   const currentAlbum = useMemo(
     () => albums.find((a) => a.id === selectedAlbum) ?? null,
@@ -82,6 +141,7 @@ export default function App() {
       return;
     }
     setAlbums((prev) => [...prev, data]);
+    loadCovers([data]);
     setNewAlbumName('');
     setShowNewAlbum(false);
   };
@@ -113,8 +173,11 @@ export default function App() {
       return;
     }
     if (selectedAlbum === album.id) setSelectedAlbum(null);
-    loadAlbums();
+    const remaining = await loadAlbums();
+    loadCovers(remaining);
   };
+
+  const formatViews = (n: number) => new Intl.NumberFormat('es-ES').format(n);
 
   if (loading) {
     return (
@@ -138,6 +201,13 @@ export default function App() {
               <p className="text-xs text-stone-400">Recuerdos de todas las ramas de la familia</p>
             </div>
           </div>
+          {siteViews !== null && (
+            <div className="flex items-center gap-1.5 rounded-full bg-stone-800 px-3 py-1.5 text-sm text-stone-200">
+              <Eye className="h-4 w-4 text-amber-500" />
+              <span className="font-medium">{formatViews(siteViews)}</span>
+              <span className="hidden text-xs text-stone-400 sm:inline">visitas</span>
+            </div>
+          )}
         </div>
       </header>
 
@@ -175,8 +245,24 @@ export default function App() {
                     className="group cursor-pointer overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                     onClick={() => setSelectedAlbum(album.id)}
                   >
-                    <div className="flex h-28 items-center justify-center bg-gradient-to-br from-stone-100 to-stone-200">
-                      <FolderOpen className="h-10 w-10 text-amber-700/70 transition group-hover:scale-110" />
+                    <div className="relative flex h-28 items-center justify-center bg-gradient-to-br from-stone-100 to-stone-200">
+                      {covers[album.id] ? (
+                        <>
+                          <img
+                            src={covers[album.id]}
+                            alt={album.name}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            loading="lazy"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-stone-900/30 to-transparent" />
+                        </>
+                      ) : (
+                        <FolderOpen className="h-10 w-10 text-amber-700/70 transition group-hover:scale-110" />
+                      )}
+                      <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-stone-900/70 px-2 py-0.5 text-[11px] font-medium text-stone-100">
+                        <Eye className="h-3 w-3" />
+                        {formatViews(album.views)}
+                      </span>
                     </div>
                     <div className="flex items-start justify-between p-4">
                       <div className="min-w-0">

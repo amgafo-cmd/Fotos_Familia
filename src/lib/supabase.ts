@@ -10,6 +10,7 @@ export type Album = {
   name: string;
   description: string | null;
   position: number;
+  views: number;
   created_at: string;
 };
 
@@ -22,8 +23,16 @@ export type Photo = {
   year: number | null;
   notes: string | null;
   created_at: string;
-};
-
-export function publicPhotoUrl(path: string): string {
+};export function publicPhotoUrl(path: string): string {
   return `${supabaseUrl}/storage/v1/object/public/family-photos/${path}`;
+}
+
+export async function incrementSiteViews(): Promise<void> {
+  const { error } = await supabase.rpc('increment_site_views');
+  if (error) console.error(error);
+}
+
+export async function incrementAlbumViews(albumId: string): Promise<void> {
+  const { error } = await supabase.rpc('increment_album_views', { p_album_id: albumId });
+  if (error) console.error(error);
 }
