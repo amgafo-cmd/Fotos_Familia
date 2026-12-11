@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Move, ZoomIn, ZoomOut, Check, X } from 'lucide-react';
-import { adminSetCover, getStoredAdminPassword } from '@/lib/supabase';
+import { adminSetCover, dbErrorMessage, getStoredAdminPassword } from '@/lib/supabase';
 
 type Props = {
   albumId: string;
@@ -18,6 +18,7 @@ export default function CoverEditor({ albumId, photoId, imageUrl, title, onClose
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -68,6 +69,7 @@ export default function CoverEditor({ albumId, photoId, imageUrl, title, onClose
       onClose();
       return;
     }
+    setSaveError(null);
     setSaving(true);
     try {
       await adminSetCover(albumId, photoId, offset.x, offset.y, scale, adminPassword);
@@ -75,7 +77,7 @@ export default function CoverEditor({ albumId, photoId, imageUrl, title, onClose
       onClose();
     } catch (err) {
       console.error(err);
-      window.alert('No se pudo guardar la portada.');
+      setSaveError(dbErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -95,6 +97,7 @@ export default function CoverEditor({ albumId, photoId, imageUrl, title, onClose
         <div
           ref={frameRef}
           className={`relative h-64 w-full overflow-hidden rounded-lg bg-stone-200 ${scale > MIN_SCALE ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
+          style={{ touchAction: scale > MIN_SCALE ? 'none' : 'pan-y' }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -140,6 +143,12 @@ export default function CoverEditor({ albumId, photoId, imageUrl, title, onClose
             <ZoomIn className="h-5 w-5" />
           </button>
         </div>
+
+        {saveError && (
+          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {saveError}
+          </p>
+        )}
 
         <div className="mt-4 flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-xs text-stone-400">
