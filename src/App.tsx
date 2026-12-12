@@ -42,6 +42,7 @@ import { buildCoverUrl } from '@/lib/covers';
 
 export default function App() {
   const [entryOk, setEntryOk] = useState(isEntryUnlocked());
+  const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [albums, setAlbums] = useState<Album[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [allPhotos, setAllPhotos] = useState<Photo[]>([]);
@@ -272,14 +273,50 @@ export default function App() {
         onUnlocked={(password) => {
           markEntryUnlocked(password);
           setEntryOk(true);
+          setShowDisclaimer(true);
         }}
       />
     );
   }
 
   return (
-    <div className="min-h-screen">
-      {/* Cabecera */}
+    <>
+      {showDisclaimer && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-stone-950/75 px-4 py-6">
+          <div
+            className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl sm:p-8"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="disclaimer-title"
+          >
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
+              Antes de entrar
+            </p>
+            <h2 id="disclaimer-title" className="font-display text-2xl font-semibold text-stone-900">
+              Sobre la restauración de las fotografías
+            </h2>
+            <p className="mt-4 text-base leading-7 text-stone-600">
+              Se han intentado mejorar las fotos retocándolas una a una. Es posible que en las fotos menos nítidas el retoque haya sido excesivo y cambie los gestos de algunas personas. Aquellos que detectéis me indicáis a{' '}
+              <a
+                href="mailto:amgafo@hotmail.com"
+                className="font-semibold text-amber-800 underline decoration-amber-300 underline-offset-2 hover:text-amber-900"
+              >
+                amgafo@hotmail.com
+              </a>{' '}
+              e intentaré darle un enfoque más preciso si es posible.
+            </p>
+            <button
+              onClick={() => setShowDisclaimer(false)}
+              className="mt-6 w-full rounded-lg bg-amber-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-amber-800"
+            >
+              Entrar al álbum
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="min-h-screen">
+        {/* Cabecera */}
       <header className="border-b border-stone-300 bg-stone-900 text-stone-100">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
           <div className="flex items-center gap-3">
@@ -710,5 +747,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </>
   );
 }
