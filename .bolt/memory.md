@@ -21,9 +21,10 @@
 - Subida de fotos con metadatos opcionales: versión restaurada, año, título, notas.
 - Comparador antes/después: split vertical, original izquierda / restaurada derecha, barra divisoria blanca con asa arrastrable (ratón y táctil), más barra fina inferior de ajuste fino.
 - Fotos sin versión restaurada se muestran a pantalla completa, sin comparador.
+- Botón de pantalla completa al abrir cualquier foto; funciona con fotos normales y con el comparador; se sale con Esc o control del navegador.
 - Pantalla de entrada con contraseña antes de mostrar contenido; sesión persiste durante la sesión del navegador.
 - Botón "Admin" en cabecera; al activarlo aparecen controles exclusivos (renombrar/borrar carpetas, borrar fotos, "Portada" en cada foto).
-- Tipografía confirmada (opción 1): Cormorant Garamond para títulos, nombres de familias y textos destacados; Source Sans 3 para texto descriptivo, botones, formularios, contadores y controles. Combinación elegida por conservar el aire histórico con buena legibilidad.
+- Tipografía confirmada (opción 1): Cormorant Garamond para títulos, nombres de familias y textos destacados; Source Sans 3 para texto descriptivo, botones, formularios, contadores y controles. Elegida por conservar el aire histórico con buena legibilidad.
 
 ## Decisions, constraints & rationale
 
@@ -38,6 +39,6 @@
 
 ## Open questions & assumptions
 
-- Pendiente validación del usuario del editor de portada, portadas más altas, contadores y flujo de entrada/admin.
+- Pendiente validación del usuario del editor de portada, portadas más altas, contadores, flujo de entrada/admin y el nuevo botón de pantalla completa.
 - Por confirmar: si quiere navegación/filtrado adicional (fechas, búsqueda) o compartición con otros familiares.
 - Asumido que el usuario cambiará las contraseñas provisionales en su primer uso como admin.

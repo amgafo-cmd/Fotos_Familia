@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X, Trash2, ZoomIn, ImageIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { X, Trash2, ZoomIn, ImageIcon, Maximize2 } from 'lucide-react';
 import type { Photo } from '@/lib/supabase';
 import {
   supabase,
@@ -21,6 +21,7 @@ type Props = {
 export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged, onEditCover }: Props) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const viewerRef = useRef<HTMLDivElement>(null);
   const hasRestored = Boolean(photo.restored_path);
 
   const handleDelete = async () => {
@@ -46,6 +47,17 @@ export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged,
   const handleSetCover = () => {
     if (!getStoredAdminPassword()) return;
     onEditCover();
+  };
+
+  const handleFullscreen = async () => {
+    const viewer = viewerRef.current;
+    if (!viewer?.requestFullscreen) return;
+    try {
+      await viewer.requestFullscreen();
+    } catch (err) {
+      console.error(err);
+      window.alert('No se pudo abrir la foto en pantalla completa.');
+    }
   };
 
   return (
@@ -113,10 +125,11 @@ export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged,
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/80 p-4" onClick={() => setOpen(false)}>
           <div
-            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl"
+            ref={viewerRef}
+            className="photo-viewer max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex items-start justify-between">
+            <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-semibold text-stone-900">{photo.title}</h2>
                 <p className="text-sm text-stone-500">
@@ -124,9 +137,19 @@ export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged,
                   {photo.notes ? ` · ${photo.notes}` : ''}
                 </p>
               </div>
-              <button onClick={() => setOpen(false)} className="rounded-full p-2 text-stone-400 hover:bg-stone-100 hover:text-stone-700" aria-label="Cerrar">
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  onClick={handleFullscreen}
+                  className="rounded-full p-2 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                  aria-label="Ver en pantalla completa"
+                  title="Pantalla completa"
+                >
+                  <Maximize2 className="h-5 w-5" />
+                </button>
+                <button onClick={() => setOpen(false)} className="rounded-full p-2 text-stone-400 hover:bg-stone-100 hover:text-stone-700" aria-label="Cerrar">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             {hasRestored ? (
@@ -139,7 +162,7 @@ export default function PhotoCard({ photo, albumId, isAdmin, isCover, onChanged,
               <img
                 src={publicPhotoUrl(photo.original_path)}
                 alt={photo.title}
-                className="max-h-[70vh] w-full rounded-lg object-contain"
+                className="photo-viewer-image max-h-[70vh] w-full rounded-lg object-contain"
               />
             )}
           </div>

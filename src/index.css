@@ -51,3 +51,15 @@ input[type='range'].before-after-range::-moz-range-thumb {
   background: transparent;
   cursor: ew-resize;
 }
+
+.photo-viewer:fullscreen {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  border-radius: 0;
+}
+
+.photo-viewer:fullscreen .photo-viewer-image {
+  max-height: calc(100vh - 120px);
+}
