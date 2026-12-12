@@ -16,27 +16,29 @@
 
 - Portada tipo cuadrícula de carpetas (una por familia); soporta renombrar, borrar y crear carpetas.
 - Tarjetas de carpeta: imagen de portada con altura aumentada (más vertical), nombre de familia superpuesto en letra grande y legible, número de fotos debajo del nombre, y contador de visitas en la esquina de la imagen. Sin fotos, icono de carpeta clásico.
-- Badge de contador global de visitas en la cabecera; contador por carpeta también junto al título al entrar en la carpeta.
-- Editor de portada: al elegir "Portada" no se aplica directamente; se abre ventana de ajuste con arrastre para centrar y zoom (botones + barra deslizante). "Guardar portada" aplica el encuadre, que se persiste en BD y se respeta en las tarjetas.
+- Badge de contador global de visitas en la cabecera; contador por carpeta junto al título al entrar.
+- Editor de portada: "Portada" abre ventana de ajuste con arrastre para centrar y zoom (botones + barra deslizante). "Guardar portada" aplica y persiste el encuadre.
 - Subida de fotos con metadatos opcionales: versión restaurada, año, título, notas.
-- Comparador antes/después: split vertical, original a la izquierda / restaurada a la derecha, barra divisoria blanca con asa redonda arrastrable (ratón y táctil), más barra fina inferior para ajuste fino.
+- Comparador antes/después: split vertical, original izquierda / restaurada derecha, barra divisoria blanca con asa arrastrable (ratón y táctil), más barra fina inferior de ajuste fino.
 - Fotos sin versión restaurada se muestran a pantalla completa, sin comparador.
 - Pantalla de entrada con contraseña antes de mostrar contenido; sesión persiste durante la sesión del navegador.
-- Botón "Admin" en cabecera; al activarlo aparecen controles exclusivos: renombrar/borrar carpetas, borrar fotos, y botón "Portada" en cada foto (la elegida lleva etiqueta "Portada").
+- Botón "Admin" en cabecera; al activarlo aparecen controles exclusivos (renombrar/borrar carpetas, borrar fotos, "Portada" en cada foto).
+- Tipografía: se propusieron opciones de pares serif (títulos) + sans (texto) para evocar álbum antiguo; pendiente elección del usuario. Alternativa única sans (Manrope) descartable por perder el aire histórico.
 
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React, Tailwind, lucide-react (según `.bolt/prompt`).
 - Imágenes y datos persistidos en la base de datos del proyecto (tablas `albums` y `photos` + almacén de imágenes, acceso público).
-- Contadores de visitas guardados en BD; incremento de una visita por sesión (no por recarga/clic) para no inflarlos.
+- Contadores de visitas guardados en BD; incremento de una visita por sesión (no por recarga/clic).
 - Ramas familiares reales confirmadas, en este orden: Menéndez Gafo, Gafo Gastaca, Gafo Zamalloa, Gafo Sanz, Santander, Cercedilla (6 carpetas).
-- Autenticación: contraseñas cifradas en BD, comprobadas en servidor; permisos verificados en BD (no solo UI).
-- Contraseñas iniciales provisionales: entrada `familia2026`, admin `admin2026`; el admin puede cambiar ambas desde panel "Administración". La contraseña de entrada se guarda en la sesión al validarse.
-- El encuadre de portada (posición + zoom) se guarda en BD; la URL de portada compone la imagen con ese encuadre.
+- Autenticación: contraseñas cifradas en BD, comprobadas en servidor; permisos verificados en BD (no solo UI). Sin valores de contraseña en memoria.
+- Panel "Administración" permite al admin cambiar ambas contraseñas; la de entrada se guarda en sesión al validarse.
+- El encuadre de portada (posición + zoom) se guarda en BD y se respeta en las tarjetas.
 - Renombrado de carpetas es función de administrador.
 
 ## Open questions & assumptions
 
-- Pendiente validación del usuario del editor de portada (drag/zoom), portadas más altas, contadores y flujo de entrada/admin.
+- Pendiente elección de tipografía; opción recomendada: Cormorant Garamond (títulos) + Source Sans 3 (texto).
+- Pendiente validación del usuario del editor de portada, portadas más altas, contadores y flujo de entrada/admin.
 - Por confirmar: si quiere navegación/filtrado adicional (fechas, búsqueda) o compartición con otros familiares.
 - Asumido que el usuario cambiará las contraseñas provisionales en su primer uso como admin.
