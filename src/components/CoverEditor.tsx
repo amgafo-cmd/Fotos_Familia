@@ -96,7 +96,7 @@ export default function CoverEditor({ albumId, photoId, imageUrl, title, onClose
 
         <div
           ref={frameRef}
-          className={`relative h-64 w-full overflow-hidden rounded-lg bg-stone-200 ${scale > MIN_SCALE ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
+          className={`relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-stone-200 ${scale > MIN_SCALE ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
           style={{ touchAction: scale > MIN_SCALE ? 'none' : 'pan-y' }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

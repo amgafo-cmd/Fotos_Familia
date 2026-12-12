@@ -361,79 +361,85 @@ export default function App() {
               </div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {albums.map((album) => (
-                  <div
-                    key={album.id}
-                    className="group cursor-pointer overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                    onClick={() => setSelectedAlbum(album.id)}
-                  >
-                    <div className="relative flex h-36 items-center justify-center bg-gradient-to-br from-stone-100 to-stone-200">
-                      {covers[album.id] ? (
-                        <>
-                          <img
-                            src={covers[album.id]}
-                            alt={album.name}
-                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                            style={{
-                              transform: `translate(${album.cover_offset_x ?? 0}%, ${album.cover_offset_y ?? 0}%) scale(${album.cover_scale ?? 1})`,
-                              transformOrigin: 'center',
-                            }}
-                            loading="lazy"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-stone-900/40 via-transparent to-transparent" />
-                          <h3 className="absolute bottom-8 left-3 right-3 truncate font-display text-lg font-semibold text-white drop-shadow-md">
-                            {album.name}
-                          </h3>
-                        </>
-                      ) : (
-                        <FolderOpen className="h-10 w-10 text-amber-700/70 transition group-hover:scale-110" />
-                      )}
-                      <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-stone-900/70 px-2 py-0.5 text-[11px] font-medium text-stone-100">
-                        <Eye className="h-3 w-3" />
-                        {formatViews(album.views)}
-                      </span>
-                    </div>
-                    <div className="flex items-start justify-between p-4">
-                      <div className="min-w-0">
-                        <h3 className="truncate font-medium text-stone-900">{album.name}</h3>
-                        <p className="text-sm text-stone-500">
-                          {allPhotos.filter((p) => p.album_id === album.id).length}{' '}
-                          {allPhotos.filter((p) => p.album_id === album.id).length === 1 ? 'foto' : 'fotos'}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {isAdmin && (
+                {albums.map((album) => {
+                  const albumPhotoCount = allPhotos.filter((p) => p.album_id === album.id).length;
+                  const hasCover = Boolean(covers[album.id]);
+
+                  return (
+                    <div
+                      key={album.id}
+                      className="group cursor-pointer overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                      onClick={() => setSelectedAlbum(album.id)}
+                    >
+                      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-stone-100 to-stone-200">
+                        {hasCover ? (
                           <>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setRenameAlbum(album);
-                                setRenameName(album.name);
+                            <img
+                              src={covers[album.id]}
+                              alt={album.name}
+                              className="absolute inset-0 h-full w-full object-cover transition-transform duration-300"
+                              style={{
+                                transform: `translate(${album.cover_offset_x ?? 0}%, ${album.cover_offset_y ?? 0}%) scale(${Math.max(1, album.cover_scale ?? 1)})`,
+                                transformOrigin: 'center center',
                               }}
-                              className="rounded-full p-1.5 text-stone-300 transition hover:bg-amber-50 hover:text-amber-700"
-                              aria-label={`Renombrar carpeta ${album.name}`}
-                              title="Renombrar carpeta"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setConfirmDeleteAlbum(album);
-                                setPhotoCount(allPhotos.filter((p) => p.album_id === album.id).length);
-                              }}
-                              className="rounded-full p-1.5 text-stone-300 transition hover:bg-red-50 hover:text-red-600"
-                              aria-label={`Eliminar carpeta ${album.name}`}
-                              title="Eliminar carpeta"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                              loading="lazy"
+                            />
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-900/20 to-transparent" />
+                            <div className="absolute inset-x-0 bottom-0 px-4 pb-4 pt-12">
+                              <h3 className="truncate font-display text-lg font-semibold leading-tight text-white drop-shadow-md">
+                                {album.name}
+                              </h3>
+                            </div>
                           </>
+                        ) : (
+                          <FolderOpen className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-amber-700/70 transition group-hover:scale-110" />
                         )}
+                        <span className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-stone-900/75 px-2 py-0.5 text-[11px] font-medium text-stone-100">
+                          <Eye className="h-3 w-3" />
+                          {formatViews(album.views)}
+                        </span>
+                      </div>
+                      <div className="flex min-h-[68px] items-center justify-between gap-3 p-4">
+                        <div className="min-w-0">
+                          {!hasCover && <h3 className="truncate font-medium text-stone-900">{album.name}</h3>}
+                          <p className="text-sm text-stone-500">
+                            {albumPhotoCount} {albumPhotoCount === 1 ? 'foto' : 'fotos'}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {isAdmin && (
+                            <>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setRenameAlbum(album);
+                                  setRenameName(album.name);
+                                }}
+                                className="rounded-full p-1.5 text-stone-300 transition hover:bg-amber-50 hover:text-amber-700"
+                                aria-label={`Renombrar carpeta ${album.name}`}
+                                title="Renombrar carpeta"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setConfirmDeleteAlbum(album);
+                                  setPhotoCount(albumPhotoCount);
+                                }}
+                                className="rounded-full p-1.5 text-stone-300 transition hover:bg-red-50 hover:text-red-600"
+                                aria-label={`Eliminar carpeta ${album.name}`}
+                                title="Eliminar carpeta"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </>
