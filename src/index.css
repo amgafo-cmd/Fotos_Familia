@@ -5,16 +5,25 @@
 @layer base {
   body {
     @apply bg-stone-100 text-stone-800 antialiased;
-    font-family: 'Georgia', 'Times New Roman', serif;
+    font-family: 'Source Sans 3', sans-serif;
   }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
   h1, h2, h3, h4 {
+    font-family: 'Cormorant Garamond', Georgia, serif;
     letter-spacing: -0.01em;
   }
 }
 
 @layer utilities {
   .font-display {
-    font-family: 'Georgia', 'Palatino Linotype', serif;
+    font-family: 'Cormorant Garamond', Georgia, serif;
   }
 }
 

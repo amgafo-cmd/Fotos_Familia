@@ -23,7 +23,7 @@
 - Fotos sin versión restaurada se muestran a pantalla completa, sin comparador.
 - Pantalla de entrada con contraseña antes de mostrar contenido; sesión persiste durante la sesión del navegador.
 - Botón "Admin" en cabecera; al activarlo aparecen controles exclusivos (renombrar/borrar carpetas, borrar fotos, "Portada" en cada foto).
-- Tipografía: se propusieron opciones de pares serif (títulos) + sans (texto) para evocar álbum antiguo; pendiente elección del usuario. Alternativa única sans (Manrope) descartable por perder el aire histórico.
+- Tipografía confirmada (opción 1): Cormorant Garamond para títulos, nombres de familias y textos destacados; Source Sans 3 para texto descriptivo, botones, formularios, contadores y controles. Combinación elegida por conservar el aire histórico con buena legibilidad.
 
 ## Decisions, constraints & rationale
 
@@ -38,7 +38,6 @@
 
 ## Open questions & assumptions
 
-- Pendiente elección de tipografía; opción recomendada: Cormorant Garamond (títulos) + Source Sans 3 (texto).
 - Pendiente validación del usuario del editor de portada, portadas más altas, contadores y flujo de entrada/admin.
 - Por confirmar: si quiere navegación/filtrado adicional (fechas, búsqueda) o compartición con otros familiares.
 - Asumido que el usuario cambiará las contraseñas provisionales en su primer uso como admin.
